@@ -13,6 +13,9 @@ export default {
   devServer: {
     watchFiles: ["./src/template.html"],
   },
+  experiments: {
+    deferImport: true,
+  },
   plugins: [
     new HtmlWebpackPlugin({
       template: "./src/template.html",
@@ -32,10 +35,7 @@ export default {
         test: /\.(png|svg|jpg|jpeg|gif)$/i,
         type: "asset/resource",
       },
-      // {
-      //   test: /maplibre-gl-csp-worker\.js$/,
-      //   type: "asset/resource",
-      // },
     ],
   },
+  
 };
