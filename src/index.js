@@ -1,29 +1,35 @@
 // here's the api key, now steal my money bitch - visualcrossing-weatherapi, 577EDAJJ4FW4W7CHZKH7PASJY.
 // make the ui for the loading page until the weather api responds and the general api.
 
-import {createNewDom, onGlobeClick, updateForecast} from './DOM.js';
+import {createNewDom, onGlobeClick, updateForecast, putLoadingScreen, showInvalidLocationError} from './DOM.js';
 import "./style.css";
 
 import * as Nominatim from "nominatim-browser";
 
-const initPage = (() => {
+(() => {
     createNewDom();
 })();
 
 onGlobeClick(async (lngLat) => {
     console.log('coords:' + lngLat);
-    let address = await reverseGeocode(lngLat);
+    putLoadingScreen();
+    let address;
+    try {
+        address = await reverseGeocode(lngLat);
+    } catch(error) {
+        showInvalidLocationError();
+    }
     updateForecast(await getWeatherData(address, lngLat));
-})
+});
 
-async function getWeatherData(address, lngLat, date_from = "" , date_to = "") {
+export async function getWeatherData(address, lngLat, date_from = "" , date_to = "") {
     let fetch_url = "https://weather.visualcrossing.com/VisualCrossingWebServices/rest/services/timeline/";
     let data;
     if(address === undefined){
         fetch_url += `${lngLat.lat},${lngLat.lng}`;
         console.log(fetch_url);
         let response = await fetch(fetch_url).catch((error) => {
-            console.error(error);
+            console.error("error: " + error);
         });
         data = response.json();
     }
@@ -31,15 +37,11 @@ async function getWeatherData(address, lngLat, date_from = "" , date_to = "") {
         fetch_url += address;
         console.log(fetch_url);
         let response = await fetch(fetch_url).catch((error) => {
-            console.error(error);
+            console.error("error: " + error);
         });
         data = response.json();
     }
     return data;
-}
-
-function putLoadingScreen() {
-
 }
 
 async function reverseGeocode(lngLat) {

@@ -10,11 +10,14 @@ import defer * as snow from "./assets/snow.png";
 import defer * as wind from "./assets/wind.png";
 import defer * as cloudy_night from "./assets/cloudy-night.png";
 import defer * as clear_night from "./assets/clear-night.png";
+import { getWeatherData } from "./index.js";
+
+import Chart from "chart.js/auto";
 
 let main_content;
 let globe;
 let forecast;
-let scale = 0;
+let scale = 1; // 0: f, 1: c;
 
 export function createNewDom() {
 
@@ -54,6 +57,19 @@ export function createNewDom() {
     forecast.setAttribute("style", 'grid-area: 1/16/51/51; padding: 20px; background-color: white; display: grid; grid-template: repeat(100,1fr) / repeat(100,1fr);');
     main_content.appendChild(forecast);
 
+    let search_bar = document.createElement("input");
+    search_bar.setAttribute("class","search-bar");
+    search_bar.setAttribute("style","grid-area: 6/5/15/98; background-color: rgb(215,215,215); border-radius: 5px; border: none; padding: 10px;");
+    search_bar.type = "text";
+    search_bar.placeholder = "Enter location here...";
+    search_bar.addEventListener("keydown", async (event) => {
+        if(event.key === "Enter") {
+            let data = await getWeatherData(search_bar.value);
+            console.log("data in search_bar: ");
+            updateForecast(data);
+        }
+    });
+    forecast.appendChild(search_bar);
 
     globe = new Map({
         container: 'globe-area',
@@ -119,7 +135,7 @@ export function updateForecast(data) {
 
     let temp = document.createElement("div");
     temp.setAttribute("class","temperature");
-    temp.setAttribute("style","grid-area: 15/30/21/70; display: flex; justify-content: center; align-items: center; flex-direction: row;");
+    temp.setAttribute("style","grid-area: 15/30/21/70; display: flex; justify-content: center; align-items: end; flex-direction: row;");
     if(!scale) {
         temp.innerHTML += `<h1>${data.currentConditions.temp}°</h1>`;
         temp.innerHTML += `<h2>f</h2>`;
@@ -174,8 +190,98 @@ export function updateForecast(data) {
     humidity.setAttribute("style","grid-area: 30/65/41/90; display: flex; justify-content: center; align-items: center;");
     humidity.innerHTML += `<h2>Humidity: ${data.currentConditions.humidity}</h2>`;
     forecast.appendChild(humidity);
+
+    let chart_container = document.createElement("div");
+    chart_container.setAttribute("class","chart-container");
+    chart_container.setAttribute("style","grid-area: 55/10/95/95; border-radius: 5px; overflow: hidden;");
+    forecast.appendChild(chart_container);
+
+    let chart_canvas = document.createElement("canvas");
+    chart_canvas.setAttribute("class", "chart-area");
+    chart_container.appendChild(chart_canvas);
+
+    const labels = data.days.map(day => day.datetime);
+
+    const temps = data.days.map(day =>
+        scale
+            ? Math.round(((day.temp - 32) * 5 / 9) * 10) / 10
+            : day.temp
+    );
+
+    const customCanvasBackgroundColor = {
+        id: "customCanvasBackgroundColor",
+        beforeDraw: (chart, args, options) => {
+            const { ctx } = chart;
+            ctx.save();
+            ctx.globalCompositeOperation = "destination-over";
+            ctx.fillStyle = options.color || "#99ffff";
+            ctx.fillRect(0, 0, chart.width, chart.height);
+            ctx.restore();
+        },
+    };
+
+    new Chart(chart_canvas, {
+        type: "line",
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: scale ? "Temperature (°C)" : "Temperature (°F)",
+                    data: temps,
+                    tension: 0.4,
+                },
+            ],
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                customCanvasBackgroundColor: {
+                    color: "rgb(215, 215, 215)",
+                },
+                legend: {
+                    display: false,
+                },
+            },
+            scales: {
+                x: {
+                    grid: { display: false },
+                    border: { display: false },
+                    ticks: {
+                        font: {weight: "bold"},
+                    },
+                },
+                y: {
+                    grid: { display: false },
+                    border: { display: false },
+                    ticks: {
+                        font: {weight: "bold"},
+                    },
+                },
+            },
+        },
+        plugins: [customCanvasBackgroundColor],
+    });
 }
 
 export function onGlobeClick(callback) {
     globe.on('click', (e) => callback(e.lngLat));
+}
+
+export function putLoadingScreen() {
+    forecast.replaceChildren();
+    let loading_screen = document.createElement("div");
+    loading_screen.setAttribute("class",'loading-screen');
+    loading_screen.setAttribute("style",'grid-area: 30/10/80/90; display: flex; justify-content: center; align-items: up;');
+    loading_screen.innerHTML += `<h1>Loading...</h1>`;
+    forecast.appendChild(loading_screen);
+}
+
+export function showInvalidLocationError() {
+    forecast.replaceChildren();
+    let error = document.createElement("div");
+    error.setAttribute("class",'loading-screen');
+    error.setAttribute("style",'grid-area: 30/10/80/90; display: flex; justify-content: center; align-items: center;');
+    error.innerHTML += `<h1>Invalid Location!</h1>`;
+    forecast.appendChild(error);
 }
